@@ -1,0 +1,161 @@
+<div class="min-h-screen bg-slate-900 text-slate-100 flex flex-col">
+  <!-- Top Bar -->
+  <nav class="border-b border-slate-800 bg-slate-950 p-4 flex justify-between items-center px-8">
+    <h1 class="text-2xl font-black text-emerald-400 tracking-wider">CodeGuessr</h1>
+    <div class="flex items-center gap-4">
+      <button (click)="openLeaderboard()" class="px-3 py-1 bg-emerald-950 hover:bg-emerald-900 text-emerald-400 border border-emerald-800 text-sm font-semibold rounded transition">
+        🏆 Leaderboard
+      </button>
+      <span class="text-slate-400">Player: <strong class="text-white">{{ auth.currentUser() }}</strong></span>
+      <button (click)="auth.logout()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-sm rounded border border-slate-700">Logout</button>
+    </div>
+  </nav>
+
+  <!-- Main Game Board -->
+  <main class="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col gap-6">
+
+    <!-- STATE 1: All Questions Completed (Congratulate View) -->
+    <div *ngIf="gameState?.completed" class="my-auto bg-slate-950 border border-emerald-500/30 rounded-2xl p-10 text-center flex flex-col items-center gap-6 shadow-2xl">
+      <div class="text-7xl animate-bounce">🏆</div>
+      <h2 class="text-4xl font-black text-emerald-400 tracking-tight">Congratulations!</h2>
+      <p class="text-slate-300 max-w-md text-lg">
+        You've completed every question available in <span class="text-emerald-400 font-bold">CodeGuessr</span>!
+      </p>
+
+      <!-- User Score and Time Summary -->
+      <div class="grid grid-cols-3 gap-6 w-full max-w-lg bg-slate-900 border border-slate-800 p-6 rounded-xl my-2">
+        <div class="flex flex-col">
+          <span class="text-xs text-slate-400 uppercase font-bold tracking-wider mb-1">Total Score</span>
+          <span class="text-3xl font-black text-emerald-400">{{ gameState?.userSummary?.totalScore }}</span>
+        </div>
+        <div class="flex flex-col border-x border-slate-800">
+          <span class="text-xs text-slate-400 uppercase font-bold tracking-wider mb-1">Answered</span>
+          <span class="text-3xl font-black text-white">{{ gameState?.userSummary?.totalQuestionsAnswered }}</span>
+        </div>
+        <div class="flex flex-col">
+          <span class="text-xs text-slate-400 uppercase font-bold tracking-wider mb-1">Total Time</span>
+          <span class="text-3xl font-black text-amber-400">{{ gameState?.userSummary?.totalTimeSpentSeconds }}s</span>
+        </div>
+      </div>
+
+      <button (click)="openLeaderboard()" class="px-8 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-lg rounded-xl transition shadow-lg shadow-emerald-500/20">
+        🥇 View Global Leaderboard
+      </button>
+    </div>
+
+    <!-- STATE 2: Active Question View -->
+    <div *ngIf="!gameState?.completed && question; else loading" class="flex flex-col gap-6">
+      
+      <!-- Difficulty, Timer & Hint Controls -->
+      <div class="flex justify-between items-center">
+        <div class="flex items-center gap-3">
+          <!-- Difficulty Badge -->
+          <span class="text-xs px-3 py-1 rounded font-bold uppercase tracking-wide"
+                [class.bg-emerald-900]="question.difficulty === 'EASY'"
+                [class.text-emerald-300]="question.difficulty === 'EASY'"
+                [class.bg-amber-900]="question.difficulty === 'MEDIUM'"
+                [class.text-amber-300]="question.difficulty === 'MEDIUM'"
+                [class.bg-rose-900]="question.difficulty === 'HARD'"
+                [class.text-rose-300]="question.difficulty === 'HARD'">
+            {{ question.difficulty }}
+          </span>
+
+          <!-- Timer -->
+          <span class="text-xs bg-slate-800 border border-slate-700 text-slate-300 px-3 py-1 rounded font-mono font-bold">
+            ⏱️ {{ timerSeconds }}s / 180s
+          </span>
+        </div>
+
+        <button *ngIf="question.hint" (click)="showHint = !showHint" class="text-xs text-amber-400 hover:underline">
+          {{ showHint ? 'Hide Hint' : '💡 Need a Hint?' }}
+        </button>
+      </div>
+
+      <!-- Hint Box -->
+      <div *ngIf="showHint" class="p-3 bg-amber-950/60 border border-amber-800/80 rounded text-amber-200 text-sm">
+        💡 <strong>Hint:</strong> {{ question.hint }}
+      </div>
+
+      <!-- Code Snippet Display -->
+      <pre class="bg-slate-950 p-5 rounded-lg border border-slate-800 font-mono text-sm overflow-x-auto text-emerald-300 shadow-inner"><code>{{ question.codeSnippet }}</code></pre>
+
+      <!-- Options Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <button *ngFor="let opt of getOptions()" 
+                (click)="submit(opt.value)"
+                [disabled]="!!result"
+                class="p-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-left transition font-medium disabled:cursor-not-allowed disabled:opacity-75">
+          <span class="text-emerald-400 font-bold mr-2">{{ opt.key }}.</span> {{ opt.value }}
+        </button>
+      </div>
+
+      <!-- Result Panel -->
+      <div *ngIf="result" class="p-6 rounded-lg border"
+           [class.bg-emerald-950]="result.correct" [class.border-emerald-800]="result.correct"
+           [class.bg-rose-950]="!result.correct" [class.border-rose-800]="!result.correct">
+        <h3 class="text-xl font-bold mb-2" [class.text-emerald-400]="result.correct" [class.text-rose-400]="!result.correct">
+          {{ result.correct ? '🎉 Correct Answer!' : '❌ Incorrect' }}
+        </h3>
+        <p class="text-sm mb-2 text-slate-300">Time taken: <strong class="text-white">{{ timerSeconds }} seconds</strong></p>
+        <p class="text-sm mb-4 text-white" *ngIf="!result.correct">Correct answer was: <strong>{{ result.correctAnswer }}</strong></p>
+        <p class="text-slate-300 text-sm border-t border-slate-800 pt-3">{{ result.explanation }}</p>
+
+        <button (click)="loadNextQuestion()" class="mt-4 px-6 py-2 bg-emerald-500 text-slate-950 font-bold rounded hover:bg-emerald-400 transition">
+          Next Question →
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading Fallback -->
+    <ng-template #loading>
+      <div *ngIf="!gameState?.completed" class="text-center py-20 text-slate-500">Loading trivia question...</div>
+    </ng-template>
+  </main>
+
+  <!-- LEADERBOARD MODAL -->
+  <div *ngIf="showLeaderboard" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950">
+        <h3 class="text-xl font-black text-emerald-400 flex items-center gap-2">
+          🏆 Top Players
+        </h3>
+        <button (click)="closeLeaderboard()" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 max-h-[60vh] overflow-y-auto">
+        <div *ngIf="loadingLeaderboard" class="text-center py-8 text-slate-400">Loading standings...</div>
+
+        <table *ngIf="!loadingLeaderboard" class="w-full text-left border-collapse">
+          <thead>
+            <tr class="text-xs text-slate-400 uppercase border-b border-slate-800">
+              <th class="pb-3 pl-2">Rank</th>
+              <th class="pb-3">Player</th>
+              <th class="pb-3 text-right">Streak</th>
+              <th class="pb-3 text-right pr-2">Score</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/60 text-sm">
+            <tr *ngFor="let entry of leaderboardData; let i = index" 
+                [class.bg-emerald-950\/30]="entry.username === auth.currentUser()"
+                class="hover:bg-slate-800/50 transition">
+              <td class="py-3 pl-2 font-mono font-bold">
+                <span *ngIf="i === 0">🥇</span>
+                <span *ngIf="i === 1">🥈</span>
+                <span *ngIf="i === 2">🥉</span>
+                <span *ngIf="i > 2" class="text-slate-500">#{{ i + 1 }}</span>
+              </td>
+              <td class="py-3 font-semibold text-white">
+                {{ entry.username }}
+                <span *ngIf="entry.username === auth.currentUser()" class="text-xs bg-emerald-900 text-emerald-300 px-2 py-0.5 rounded ml-2">You</span>
+              </td>
+              <td class="py-3 text-right text-amber-400 font-mono">🔥 {{ entry.highestStreak }}</td>
+              <td class="py-3 text-right pr-2 font-mono font-bold text-emerald-400">{{ entry.totalScore }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
