@@ -34,3 +34,12 @@ The client-side interface for **CodeGuessr**. Built using Angular and Tailwind C
    ```bash
    git clone [https://github.com/rasathi-builds/codeguessr-frontend.git](https://github.com/rasathi-builds/codeguessr-frontend.git)
    cd codeguessr-frontend
+
+2. **Install dependencies:**
+   npm install
+
+3. **Start the development server:**
+   ng serve
+
+4. **Open the application:**
+   Visit `http://localhost:4200` in your browser.
